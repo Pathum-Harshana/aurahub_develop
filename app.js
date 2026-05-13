@@ -22,16 +22,24 @@
   if(PAGE==="wall"){
     let posts=[], commentsByPost={}, openComments={};
     let selectedMood = localStorage.getItem(MOOD_KEY) || "";
+    let showAllPosts = false;
     const feed=$("#feed"), feedEmpty=$("#feedEmpty"), postInput=$("#postInput"), postBtn=$("#postBtn"), char=$("#charCount");
     const search=$("#globalSearch"), clear=$("#clearSearch"), moodChips=$$(".mood-chip");
 
     const FEED_PREVIEW_LIMIT = 180;
+    const FEED_VISIBLE_COUNT = 3;
     const esc=(s)=>String(s||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
     const fmt=(t)=>{ const d=new Date(t); return isNaN(d.getTime())?t:d.toLocaleString(); };
     const postFlagged=(id)=>!!jget(POST_FLAG)[String(id)];
     const togglePost=(id)=>{ const m=jget(POST_FLAG); const k=String(id); m[k]=!m[k]; jset(POST_FLAG,m); return m[k]; };
     const commentFlagged=(id)=>!!jget(COMMENT_FLAG)[String(id)];
     const toggleComment=(id)=>{ const m=jget(COMMENT_FLAG); const k=String(id); m[k]=!m[k]; jset(COMMENT_FLAG,m); return m[k]; };
+
+    const feedWrap = feed?.closest(".feed-wrap");
+    const feedMoreBtn = document.createElement("button");
+    feedMoreBtn.type = "button";
+    feedMoreBtn.className = "feed-more-btn hidden";
+    feedMoreBtn.textContent = "Read more posts";
 
     const moodValueOf = (el) => (el?.dataset?.mood || el?.getAttribute("data-mood") || "").trim().toLowerCase();
 
@@ -56,6 +64,11 @@
       paintMood();
       toast(`Mood selected: ${selectedMood}`);
     }));
+
+    feedMoreBtn.addEventListener("click", ()=>{
+      showAllPosts = true;
+      render(posts);
+    });
 
     paintMood();
 
@@ -82,7 +95,11 @@
 
     function render(list=posts){
       feed.innerHTML = "";
-      list.forEach(p=>{
+      const activeSearch = (search?.value || "").trim();
+      const visibleList = (!showAllPosts && !activeSearch)
+        ? list.slice(0, FEED_VISIBLE_COUNT)
+        : list;
+      visibleList.forEach(p=>{
         const flagged = postFlagged(p.id);
         const cmts = commentsByPost[p.id] || [];
         const open = !!openComments[p.id];
@@ -115,6 +132,12 @@
           </div>`;
         feed.appendChild(n);
       });
+
+      const shouldShowMore = !showAllPosts && !activeSearch && list.length > FEED_VISIBLE_COUNT;
+      if (feedWrap && !feedMoreBtn.isConnected) {
+        feedWrap.appendChild(feedMoreBtn);
+      }
+      feedMoreBtn.classList.toggle("hidden", !shouldShowMore);
       feedEmpty?.classList.toggle("hidden", list.length>0);
     }
 
