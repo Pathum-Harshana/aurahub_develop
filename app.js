@@ -25,6 +25,7 @@
     const feed=$("#feed"), feedEmpty=$("#feedEmpty"), postInput=$("#postInput"), postBtn=$("#postBtn"), char=$("#charCount");
     const search=$("#globalSearch"), clear=$("#clearSearch"), moodChips=$$(".mood-chip");
 
+    const FEED_PREVIEW_LIMIT = 180;
     const esc=(s)=>String(s||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
     const fmt=(t)=>{ const d=new Date(t); return isNaN(d.getTime())?t:d.toLocaleString(); };
     const postFlagged=(id)=>!!jget(POST_FLAG)[String(id)];
@@ -37,6 +38,15 @@
     const paintMood=()=>moodChips.forEach(ch=>{
       ch.classList.toggle("active", moodValueOf(ch) === selectedMood);
     });
+
+    const truncateText = (text, limit) => {
+      const raw = String(text || "");
+      if (raw.length <= limit) return { short: raw, trimmed: false };
+      const slice = raw.slice(0, limit);
+      const safeSlice = slice.replace(/\s+\S*$/, "").trimEnd();
+      const short = (safeSlice || slice).trimEnd();
+      return { short: `${short}…`, trimmed: true };
+    };
 
     moodChips.forEach(ch=>ch.addEventListener("click",(e)=>{
       const mood = moodValueOf(e.currentTarget);
@@ -77,11 +87,22 @@
         const cmts = commentsByPost[p.id] || [];
         const open = !!openComments[p.id];
         const n=document.createElement("article");
+        const rawContent = String(p.content || "");
+        const { short, trimmed } = truncateText(rawContent, FEED_PREVIEW_LIMIT);
+        const shortSafe = esc(short);
+        const fullSafe = esc(rawContent);
+        const bodyHtml = trimmed
+          ? `<p class="feed-body">
+              <span class="feed-text feed-text-short">${shortSafe}</span>
+              <span class="feed-text feed-text-full hidden">${fullSafe}</span>
+            </p>
+            <button class="feed-link" data-action="feed-toggle">Read more</button>`
+          : `<p class="feed-body">${fullSafe}</p>`;
         n.className="feed-item"; n.dataset.id=p.id;
         n.innerHTML = `
           ${flagged?`<span class="report-badge"><i class="fa-solid fa-flag"></i></span>`:""}
           <div class="feed-head"><strong>Anonymous Peer</strong><small>${fmt(p.created_at)}</small></div>
-          <p class="feed-body">${esc(p.content)}</p>
+          ${bodyHtml}
           <div class="feed-actions">
             <button class="feed-btn" data-action="copy">Copy</button>
             <button class="feed-btn ${flagged?"reported":""}" data-action="report-toggle"><i class="fa-solid fa-flag"></i> ${flagged?"Undo Report":"Report"}</button>
@@ -121,6 +142,16 @@
       const card = btn.closest(".feed-item"); const pid = Number(card?.dataset.id||0); if(!pid) return;
 
       if(btn.dataset.action==="copy"){ navigator.clipboard.writeText(card.querySelector(".feed-body")?.textContent||""); return toast("Copied"); }
+      if(btn.dataset.action==="feed-toggle"){
+        const shortText = card.querySelector(".feed-text-short");
+        const fullText = card.querySelector(".feed-text-full");
+        if (!shortText || !fullText) return;
+        const expanded = !fullText.classList.contains("hidden");
+        fullText.classList.toggle("hidden", expanded);
+        shortText.classList.toggle("hidden", !expanded);
+        btn.textContent = expanded ? "Read more" : "Read less";
+        return;
+      }
       if(btn.dataset.action==="report-toggle"){ const f=togglePost(pid); render(posts); return toast(f?"Post reported":"Post report removed"); }
       if(btn.dataset.action==="delete"){ await api.deletePost(pid); await load(); return toast("Post deleted permanently"); }
       if(btn.dataset.action==="comment-toggle"){ openComments[pid]=!openComments[pid]; if(openComments[pid]) commentsByPost[pid]=await api.comments(pid).catch(()=>[]); return render(posts); }
