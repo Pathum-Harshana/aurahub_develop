@@ -39,7 +39,7 @@
     const feedMoreBtn = document.createElement("button");
     feedMoreBtn.type = "button";
     feedMoreBtn.className = "feed-more-btn hidden";
-    feedMoreBtn.textContent = "Read more posts";
+    feedMoreBtn.textContent = "Read more";
 
     const moodValueOf = (el) => (el?.dataset?.mood || el?.getAttribute("data-mood") || "").trim().toLowerCase();
 
@@ -143,6 +143,8 @@
 
     async function load() {
       posts = await api.posts();
+      posts = posts.sort((a,b)=> new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      showAllPosts = false;
       const all = await Promise.all(posts.map(async p=>[p.id, await api.comments(p.id).catch(()=>[])]));
       commentsByPost = Object.fromEntries(all);
       render(posts);
@@ -158,7 +160,7 @@
     });
 
     search?.addEventListener("input", ()=>{ const q=(search.value||"").trim().toLowerCase(); if(!q) return render(posts); render(posts.filter(p=>(p.content||"").toLowerCase().includes(q))); });
-    clear?.addEventListener("click", ()=>{ search.value=""; render(posts); });
+    clear?.addEventListener("click", ()=>{ search.value=""; showAllPosts = false; render(posts); });
 
     feed?.addEventListener("click", async (e)=>{
       const btn = e.target.closest("[data-action]"); if(!btn) return;
